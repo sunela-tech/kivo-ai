@@ -145,6 +145,22 @@ unchanged. A KV value holds at most 25 MiB, so larger files are stored in
 response with a Content-Length. Rebuild before deploying whenever the
 weights change.
 
+### Recovering the Pro weights
+
+The Pro weights are not in the repository, so on a new machine the graphs
+in KV can be the only copy. `recover_weights.py` downloads them, turns them
+back into `models/<id>/weights.pt` and `manifest.json` (with the training
+record they were exported with), and checks the result against the graphs.
+`python -m inkos train` then continues from it, with a fresh optimiser:
+
+```bash
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 recover_weights.py inkos1_pro inkos1_1_pro inkos_motion1_pro
+```
+
+Both the graphs and `inkos export` store float16, so the rebuilt file holds
+the same numbers as the original; the script reports whether it is
+byte-identical. On this project's last move to a new machine, all three files were.
+
 ### Clerk
 
 1. Create an application and copy its publishable key into

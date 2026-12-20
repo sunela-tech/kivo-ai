@@ -8,7 +8,7 @@
   python -m inkos export --model inkos1          install weights for inference
   python -m inkos generate --model inkos1 --prompt "house icon" --out house.png
   python -m inkos serve                          local server + HTML interface
-  python -m inkos plan                           the three plans and the active one
+  python -m inkos plan                           the four plans and the active one
 
 Training and inference are separate: `train` writes checkpoints under runs/,
 `export` copies the averaged weights to models/, and `generate` / `serve` only
@@ -271,7 +271,7 @@ def main(argv=None):
     v.add_argument("--open", action="store_true", help="open the interface in the default browser")
     v.set_defaults(fn=cmd_serve)
 
-    pl = sub.add_parser("plan", help="show the three plans, or switch the active one")
+    pl = sub.add_parser("plan", help="show the four plans, or switch the active one")
     pl.add_argument("--set", metavar="ID", help="make this plan active (free, plus, studio, ultra)")
     pl.set_defaults(fn=cmd_plan)
 
