@@ -242,12 +242,32 @@ async function kvFile(env, ctx, key) {
 const FILE_TYPES = { json: 'application/json', bin: 'application/octet-stream', onnx: 'application/octet-stream',
   mjs: 'text/javascript; charset=utf-8', wasm: 'application/wasm' };
 
+// Temporary read-only export of the weights, for the owner copying the models into another app.
+// Off unless the Worker has both secrets: WEIGHTS_EXPORT_TOKEN (the bearer token) and
+// WEIGHTS_EXPORT_UNTIL (an ISO time); it switches itself off at that time.
+export async function exportAllowed(request, env, now = Date.now()) {
+  const secret = env.WEIGHTS_EXPORT_TOKEN, until = Date.parse(env.WEIGHTS_EXPORT_UNTIL || '');
+  if (!secret || !(now < until)) return false;
+  const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') || '');
+  if (!m) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([m[1], secret].map(async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))));
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];        // compare digests in constant time
+  return diff === 0;
+}
+
 async function weights(request, env, ctx, url) {
   // /weights/<model>.json|bin  (INKOS 1 family)   /weights/<model>/<file>  (Pro: ONNX graphs + manifest)
   const m = /^\/weights\/([a-z0-9_]+)(?:\.(json|bin)|\/(manifest\.json|[a-z]+\.onnx))$/.exec(url.pathname);
   if (!m || request.method !== 'GET') return new Response('not found', { status: 404 });
-  const user = await authenticate(request, env);
-  const model = checkModel(user, m[1]);
+  let model;
+  if (await exportAllowed(request, env)) {
+    model = MODELS.get(m[1]);
+    if (!model) throw new HttpError(404, 'not found');
+  } else {
+    model = checkModel(await authenticate(request, env), m[1]);
+  }
   if ((model.engine === 'pro') !== !!m[3]) throw new HttpError(404, 'not found');
   const key = m[3] ? `weights/${m[1]}/${m[3]}` : `weights/${m[1]}.${m[2]}`;
   const body = await kvFile(env, ctx, key);
