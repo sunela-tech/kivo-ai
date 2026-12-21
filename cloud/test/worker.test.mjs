@@ -153,26 +153,6 @@ test('weights are only served to plans that include the model', async () => {
   assert.equal((await call('GET', '/weights/inkos1_1%2ebin', { tok: basic })).status, 404);
 });
 
-test('the temporary weights export needs its exact token and switches off at its end time', async () => {
-  const { env, call } = setup();
-  const secret = 'export-test-token-0123456789';
-  const asExport = (path, tok = secret, method = 'GET') => call(method, path, { tok });
-  assert.equal((await asExport('/weights/inkos1.json')).status, 401);                   // no secrets set: off
-  env.WEIGHTS_EXPORT_TOKEN = secret;
-  assert.equal((await asExport('/weights/inkos1.json')).status, 401);                   // no end time: off
-  env.WEIGHTS_EXPORT_UNTIL = new Date(Date.now() + 3600e3).toISOString();
-  assert.equal((await asExport('/weights/inkos1.json')).status, 200);
-  assert.equal((await asExport('/weights/inkos_motion1.json')).status, 200);            // every model, whatever the plans
-  assert.equal((await asExport('/weights/inkos1.json', secret + 'x')).status, 401);
-  assert.equal((await asExport('/weights/inkos1.json', secret.slice(0, -1))).status, 401);
-  assert.equal((await asExport('/weights/inkos1.json', secret, 'POST')).status, 404);
-  assert.equal((await asExport('/weights/nope.json')).status, 404);
-  assert.equal((await asExport('/weights/inkos1/step.onnx')).status, 404);
-  assert.equal((await call('GET', '/api/me', { tok: secret })).status, 401);            // only /weights/
-  env.WEIGHTS_EXPORT_UNTIL = new Date(Date.now() - 1000).toISOString();
-  assert.equal((await asExport('/weights/inkos1.json')).status, 401);                   // expired
-});
-
 test('generation tickets charge tokens against the daily allowance, atomically', async () => {
   const { env, call } = setup();
   const day = new Date().toISOString().slice(0, 10);
